@@ -1,5 +1,37 @@
-.pio
+# PlatformIO and generated editor files
+.pio/
 .vscode/.browse.c_cpp.db*
 .vscode/c_cpp_properties.json
 .vscode/launch.json
-.vscode/ipch
+.vscode/ipch/
+compile_commands.json
+
+# CAD and PCB editor locks, autosaves and backups
+~$*
+*.FCStd[0-9]*
+*.FCBak
+*.sldprt.bak
+*.sldasm.bak
+*.dwl
+*.dwl2
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_prl
+_autosave-*
+*-backups/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated builds, test executables and simulation output
+build/
+dist/
+/firmware/imu_test
+/firmware/imu_test.exe
+/simulation/output/

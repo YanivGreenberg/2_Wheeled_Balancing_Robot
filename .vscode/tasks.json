@@ -1,0 +1,34 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "cwd": "${workspaceFolder}/firmware"
+    },
+    "tasks": [
+        {
+            "label": "Firmware: Build",
+            "type": "process",
+            "command": "pio",
+            "windows": { "command": "${env:USERPROFILE}/.platformio/penv/Scripts/pio.exe" },
+            "args": ["run"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Firmware: Upload",
+            "type": "process",
+            "command": "pio",
+            "windows": { "command": "${env:USERPROFILE}/.platformio/penv/Scripts/pio.exe" },
+            "args": ["run", "--target", "upload"],
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Firmware: Monitor",
+            "type": "process",
+            "command": "pio",
+            "windows": { "command": "${env:USERPROFILE}/.platformio/penv/Scripts/pio.exe" },
+            "args": ["device", "monitor", "--baud", "115200"],
+            "presentation": { "focus": true, "panel": "dedicated" },
+            "problemMatcher": []
+        }
+    ]
+}

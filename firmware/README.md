@@ -1,4 +1,29 @@
-# MPU6050 bench test
+# MPU6050 and MPU6500 bench test
+
+## Check the ESP32 alone
+
+Connect the board over USB. In PlatformIO, open **Project Tasks → esp32_test**
+and choose **Upload and Monitor** at 115200 baud. No sensor or motor is needed.
+Expect a line like `ESP32 alive | uptime 3012 ms` every second. The uptime
+should increase by about 1000 ms each time and restart when you press EN.
+This checks boot, program execution and serial output.
+
+Upload the default `esp32dev` environment to restore the sensor firmware.
+
+## Live readings without calibration
+
+With the sensor wired as below, choose **Project Tasks → imu_test → Upload and Monitor**
+at 115200 baud. This runs the same sensor setup and tilt filter with zero bias
+correction. The display refreshes three times per second while the sensor is
+sampled about 100 times per second. Read the top row for tilt in degrees,
+the middle row for rotation speed in degrees per second and the bottom
+row for acceleration in g. Offsets remain visible.
+
+Slowly rotate around X, then hold still. The X gyro rate should return near
+its resting value while roll stays changed. Repeat around Y for pitch.
+Upload **esp32dev** to return to calibrated operation.
+
+## Sensor setup
 
 GY-521 on ESP32 Dev Module, with 3.3 V, common ground, SDA on GPIO 21,
 SCL on GPIO 22, AD0 low or open and INT unused.
@@ -6,7 +31,8 @@ SCL on GPIO 22, AD0 low or open and INT unused.
 1. Lay the module level with +Z up. Keep it still while it starts.
 2. Upload with PlatformIO and open the serial monitor at 115200 baud.
    Press EN once if you missed startup. Each reset recalibrates the sensor.
-3. Look for WHO_AM_I=0x68, six bias values after about two seconds,
+3. Look for `WHO_AM_I=0x68` (MPU6050) or `WHO_AM_I=0x70` (MPU6500) at
+   I2C address 0x68 or 0x69. Expect six bias values after about two seconds,
    then raw counts and angles. A failed read restarts detection and calibration.
 4. At rest, expect Axyz roughly [0 0 16384] and Gxyz roughly [0 0 0].
    These are uncorrected counts, so offsets are normal. Roll and pitch

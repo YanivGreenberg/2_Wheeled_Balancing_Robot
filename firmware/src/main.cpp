@@ -3,6 +3,12 @@
 #include "imu.h"
 
 namespace {
+#ifdef IMU_TEST
+constexpr bool liveTest = true;
+#else
+constexpr bool liveTest = false;
+#endif
+
 uint8_t address;
 imu::Calibration calibration;
 imu::Tilt tilt;
@@ -31,21 +37,30 @@ bool startSensor() {
     uint8_t id;
     if (!readRegisters(0x75, &id, 1)) continue;
     Serial.printf("I2C 0x%02X WHO_AM_I=0x%02X\n", address, id);
-    if (id != 0x68) continue;
+    const bool is6500 = id == 0x70;
+    if (id != 0x68 && !is6500) {
+      Serial.println("Unsupported IMU chip ID.");
+      continue;
+    }
 
     if (!writeRegister(0x6B, 0x80)) break; // Reset to known defaults.
     delay(100);
-    if (!writeRegister(0x6B, 0x01) || // Wake, use X gyro clock.
-        !writeRegister(0x1A, 0x03) || // Low-pass filter near 42 Hz.
+    if (!writeRegister(0x6B, 0x01) || // Wake and select clock.
+        !writeRegister(0x1A, 0x03) || // Gyro low-pass filter.
         !writeRegister(0x1B, 0x00) || // +/-250 degrees/s
         !writeRegister(0x1C, 0x00)) break; // +/-2 g
+    // MPU6500 has a separate accelerometer low-pass filter.
+    if (is6500 && !writeRegister(0x1D, 0x03)) break;
     delay(200);
     calibration = {};
     tilt = {};
-    Serial.println("MPU6050 ready. Hold flat, +Z up and still for 2 seconds.");
+    Serial.printf("%s ready. %s\n",
+                  is6500 ? "MPU6500" : "MPU6050",
+                  liveTest ? "imu_test: uncalibrated live readings" :
+                             "Hold flat, +Z up and still for 2 seconds.");
     return true;
   }
-  Serial.println("MPU6050 setup failed. Check power, SDA 21, SCL 22. Retrying.");
+  Serial.println("IMU setup failed (SDA 21, SCL 22). Retrying.");
   return false;
 }
 } // namespace
@@ -74,14 +89,17 @@ void loop() {
   lastSample = now;
   uint8_t bytes[14];
   if (!readRegisters(0x3B, bytes, sizeof(bytes))) {
-    Serial.println("I2C read failed. Restarting detection and calibration.");
+    Serial.println("I2C read failed. Restarting sensor detection.");
     ready = false;
     return;
   }
   const imu::Raw raw = imu::decode(bytes);
-  if (calibration.n < imu::Calibration::samples) {
+  if (!liveTest && calibration.n < imu::Calibration::samples) {
     if (!calibration.add(raw) && now - lastPrint >= 500000) {
-      Serial.println("Calibration restarted. Keep flat and still, +Z up.");
+      const auto &v = raw.counts;
+      Serial.printf("Calibration restarted. Keep flat and still, +Z up. "
+                    "Axyz[%d %d %d] Gxyz[%d %d %d] (counts)\n",
+                    v[0], v[1], v[2], v[3], v[4], v[5]);
       lastPrint = now;
     }
     if (calibration.n == imu::Calibration::samples) {
@@ -93,10 +111,20 @@ void loop() {
   }
 
   tilt.update(raw, calibration, elapsed * 1e-6f);
-  // Print at 10 Hz so the serial monitor stays readable.
-  if (now - lastPrint >= 100000) {
+  constexpr uint32_t printIntervalUs = liveTest ? 333333 : 100000;
+  if (now - lastPrint >= printIntervalUs) {
     lastPrint = now;
     const auto &v = raw.counts;
+    if (liveTest) {
+      Serial.printf("\nTilt (deg)       Roll (X) %6.1f    Pitch (Y) %6.1f\n"
+                    "Rotation (deg/s) X %6.1f    Y %6.1f    Z %6.1f\n"
+                    "Acceleration (g) X %6.2f    Y %6.2f    Z %6.2f\n",
+                    tilt.roll, tilt.pitch,
+                    v[imu::GX] / imu::countsPerDps, v[imu::GY] / imu::countsPerDps,
+                    v[imu::GZ] / imu::countsPerDps, v[imu::AX] / imu::countsPerG,
+                    v[imu::AY] / imu::countsPerG, v[imu::AZ] / imu::countsPerG);
+      return;
+    }
     Serial.printf("raw Axyz[%d %d %d] Gxyz[%d %d %d] roll=%.2f pitch=%.2f\n",
                   v[0], v[1], v[2], v[3], v[4], v[5], tilt.roll, tilt.pitch);
   }
